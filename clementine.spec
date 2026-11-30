@@ -19,45 +19,40 @@
 %global optflags %{optflags} -DPROTOBUF_USE_DLLS
 %global ldflags %{ldflags} -lprotobuf -labsl_log_internal_check_op -labsl_log_internal_message
 
-Summary:	A cross-platform music player based on Amarok 1.4
+Summary:		A cross-platform music player based on Amarok 1.4
 Name:		clementine
-Version:		1.4.1
-License:	GPLv3+
+Version:		1.4.7
+License:		GPL-3.0-or-later
 Group:	Sound
 Url:		https://www.clementine-player.org/
-%if "%git"
+%if "%{git}"
 # Packaged from master, built against Qt 6
 Source0:	%{name}-%{git}.tar.xz
 Release:	0.%{git}.1
 %endif
-%if "%candidate"
+%if "%{candidate}"
 Source0:	https://github.com/clementine-player/Clementine/archive/%{version}%{candidate}/%{oname}-%{version}%{candidate}.tar.gz
 Release:	0.%{candidate}.10
 %else
-Source0:	https://github.com/clementine-player/Clementine/archive/%{version}-%{buildnum}/%{oname}-%{version}-%{buildnum}.tar.gz
+Source0:	https://github.com/clementine-player/Clementine/archive/refs/tags/%{name}-%{version}.tar.xz
 #Source0:	https://github.com/clementine-player/%%{oname}/archive/%%(echo %%{version} |sed -e 's,.0$,,').tar.gz
-Release:	%{?{pre}:0.%{pre}.}7%{?extrarelsuffix}
+Release:		1
 %endif
-
 Source1:	Clementine.conf
 
 # Port Clementine 1.4.1 to Qt 6 (CMake, Core5Compat, QRegularExpression, QOpenGLWidget)
-Patch0:		clementine-qt6.patch
-
-# Upstream merged or not yet
-#Patch2:		https://patch-diff.githubusercontent.com/raw/clementine-player/Clementine/pull/7342.patch
-#Patch3:		https://patch-diff.githubusercontent.com/raw/clementine-player/Clementine/pull/7356.patch
-#Patch3:		https://github.com/clementine-player/Clementine/pull/7314.patch
-
-# from OpenMamba
-Patch4:		https://src.openmamba.org/rpms/clementine/src/commit/19407827d87265adc35a3d2c565fc83c4e836cf6/clementine-1.4.1-cmake-fix-version.patch
-
-BuildRequires:	gettext
-#BuildRequires:	git
+# Now part of 1.4.7
+#Patch0:		clementine-qt6.patch
+Patch0:		clementine-1.4.7-cmake-fix-version.patch
+BuildRequires:		bison
 BuildRequires:		cmake
+BuildRequires:		flex
+BuildRequires:		gettext
+#BuildRequires:		git
 BuildRequires:		make
 BuildRequires:		qmake-qt6
 BuildRequires:		cmake(absl)
+BuildRequires:		cmake(lastfm6)
 BuildRequires:		cmake(Qt6Concurrent)
 BuildRequires:		cmake(Qt6Core)
 BuildRequires:		cmake(Qt6Core5Compat)
@@ -72,12 +67,12 @@ BuildRequires:		cmake(Qt6Xml)
 BuildRequires:		cmake(Qt6Test)
 BuildRequires:		cmake(Qt6LinguistTools)
 BuildRequires:		boost-devel
-BuildRequires:		cmake(lastfm6)
 BuildRequires:		pkgconfig(alsa)
 BuildRequires:		pkgconfig(cryptopp)
 BuildRequires:		pkgconfig(fftw3)
 BuildRequires:		pkgconfig(glew)
 BuildRequires:		pkgconfig(glib-2.0)
+BuildRequires:		pkgconfig(gl)
 BuildRequires:		pkgconfig(glu)
 BuildRequires:		pkgconfig(gstreamer-%{gstapi})
 BuildRequires:		pkgconfig(gstreamer-plugins-base-%{gstapi})
@@ -89,7 +84,8 @@ BuildRequires:		pkgconfig(libchromaprint)
 #BuildRequires:	pkgconfig(libechonest)
 BuildRequires:		pkgconfig(libgpod-1.0)
 BuildRequires:		pkgconfig(libmtp)
-#BuildRequires:	pkgconfig(libmygpo-qt)
+# No libmygpo for qt6: use the bundled one
+#BuildRequires:		pkgconfig(libmygpo-qt5)
 BuildRequires:		pkgconfig(libplist-2.0)
 BuildRequires:		pkgconfig(libpulse)
 # For Google Drive integration
@@ -103,6 +99,7 @@ BuildRequires:		pkgconfig(protobuf) >= 3.3.2
 BuildRequires:		pkgconfig(sqlite3)
 BuildRequires:		pkgconfig(taglib) >= 2.0
 BuildRequires:		pkgconfig(udisks2)
+BuildRequires:		pkgconfig(vulkan)
 #BuildRequires:	pkgconfig(vreen)
 #BuildRequires:	pkgconfig(vreenoauth)
 BuildRequires:		pkgconfig(x11)
@@ -122,7 +119,7 @@ Requires:	libprojectm-data
 Requires:	qt6-qtbase-sql-sqlite
 
 %description
-Clementine is a modern music player and library organiser. Clementine is
+Clementine is a modern music player and library organizer. Clementine is
 a port of Amarok 1.4, with some features rewritten to take advantage of
 Qt 6.
 Features:
@@ -158,17 +155,20 @@ Features:
 %if "%{candidate}"
 %autosetup -p1 -n %{oname}-%{version}%{candidate}
 %else
-%autosetup -p1 -n %{oname}-%{version}-%{buildnum}
+%autosetup -p1 -n %{name}-%{version}
 #autosetup -p1 -n %%{oname}-%%(echo %%{version} |sed -e 's,.0$,,')%%{pre}
 %endif
 
+
 %build
 %cmake \
-	-DBUNDLE_PROJECTM_PRESETS=OFF \
-	-DFORCE_GIT_REVISION=%{version} \
+	-Wno-author \
+	-DFORCE_GIT_REVISION="%{version}" \
 	-DCMAKE_CXX_STANDARD=20 \
 	-DCMAKE_EXE_LINKER_FLAGS="`pkgconf --libs protobuf`" \
-	-DBUILD_WERROR=OFF
+	-DBUILD_WERROR=OFF \
+	-DUSE_SYSTEM_PROJECTM=OFF \
+    -DUSE_SYSTEM_TAGLIB=ON
 
 %make_build VERBOSE=1
 
@@ -179,7 +179,7 @@ Features:
 install -m 644 -D %{SOURCE1} %{buildroot}%{_sysconfdir}/%{oname}/%{oname}.conf
 
 %if %{with plf}
-# Ugly hack, not sure why that file appears
+# Ugly hack, not sure why these files appears
 rm -rf %{buildroot}/builddir
 rm -rf %{buildroot}/home
 %endif
