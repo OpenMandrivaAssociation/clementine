@@ -36,7 +36,7 @@ Release:	0.%{candidate}.10
 %else
 Source0:	https://github.com/clementine-player/Clementine/archive/refs/tags/%{name}-%{version}.tar.xz
 #Source0:	https://github.com/clementine-player/%%{oname}/archive/%%(echo %%{version} |sed -e 's,.0$,,').tar.gz
-Release:		1
+Release:		2
 %endif
 Source1:	Clementine.conf
 
